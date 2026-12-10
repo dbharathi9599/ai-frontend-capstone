@@ -23,16 +23,16 @@ test('primary chat flow submits a prompt and renders mocked AI response', async 
 
   await page.goto('/chat');
 
-  const promptInput = page.getByPlaceholder(/ask to analyze a resume/i);
+  const promptInput = page.getByPlaceholder(/ask career copilot/i);
   await expect(promptInput).toBeVisible();
 
-  await promptInput.fill('Evaluate my React and TypeScript resume');
+  await promptInput.fill('Analyze my React and TypeScript resume');
   await page.getByRole('button', { name: /^send$/i }).click();
 
   await expect(
-    page.getByText('Evaluate my React and TypeScript resume')
+    page.getByText('Analyze my React and TypeScript resume')
   ).toBeVisible();
   await expect(
-    page.getByText('Your resume shows strong React and TypeScript alignment.')
+    page.getByText(/your resume shows strong react and typescript alignment/i)
   ).toBeVisible();
 });
