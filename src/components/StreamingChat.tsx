@@ -9,6 +9,34 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useChat } from '@ai-sdk/react';
+import { ToolResultCard, type ToolPartState } from '@/components/ToolResultCard';
+
+const STARTER_PROMPTS = [
+  {
+    label: 'Analyze sample resume',
+    prompt:
+      'Analyze this resume for a Senior Frontend Engineer role: "Built React and TypeScript web applications with Next.js and Tailwind CSS, reduced bundle size by 35% and improved accessibility across 120k monthly users. Experience, Skills, Education."',
+  },
+  {
+    label: 'Audit Greenhouse job URL',
+    prompt:
+      'Audit this job posting URL for ATS tips: https://boards.greenhouse.io/vercel/jobs/123456',
+  },
+  {
+    label: 'Test error state',
+    prompt:
+      'Run analyzeResumeMatch with resumeText "TRIGGER_ERROR" for targetRole "Frontend Engineer".',
+  },
+];
+
+interface RawToolPart {
+  type: string;
+  toolCallId: string;
+  state: ToolPartState;
+  input?: Record<string, unknown>;
+  output?: unknown;
+  errorText?: string;
+}
 
 export function StreamingChat() {
   const { messages, sendMessage, status, stop, error } = useChat();
@@ -21,279 +49,264 @@ export function StreamingChat() {
 
   const isBusy = status === 'submitted' || status === 'streaming';
 
-  // Determine whether the assistant has started emitting text tokens yet
+  // Determine whether the assistant has started emitting text or tool parts yet
   const lastMessage = messages[messages.length - 1];
-  const hasAssistantTextStarted =
+  const hasAssistantContentStarted =
     lastMessage?.role === 'assistant' &&
     lastMessage.parts.some(
-      (part) => part.type === 'text' && part.text.length > 0
+      (part) =>
+        (part.type === 'text' && part.text.length > 0) ||
+        part.type.startsWith('tool-')
     );
 
-  // Show thinking indicator before the first token arrives
   const showThinkingIndicator =
     status === 'submitted' ||
-    (status === 'streaming' && !hasAssistantTextStarted);
+    (status === 'streaming' && !hasAssistantContentStarted);
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    el.scrollTo({
-      top: el.scrollHeight,
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    container.scrollTo({
+      top: container.scrollHeight,
       behavior,
     });
+    isAtBottomRef.current = true;
+    setShowJumpToLatest(false);
   }, []);
 
-  // Track user scroll position: pin only when at the bottom, release immediately on scroll up
   const handleScroll = useCallback(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-
-    const threshold = 48;
+    const container = scrollContainerRef.current;
+    if (!container) return;
     const distanceFromBottom =
-      el.scrollHeight - el.scrollTop - el.clientHeight;
-    const atBottom = distanceFromBottom <= threshold;
-
+      container.scrollHeight - container.scrollTop - container.clientHeight;
+    const atBottom = distanceFromBottom <= 48;
     isAtBottomRef.current = atBottom;
     setShowJumpToLatest(!atBottom);
   }, []);
 
-  // Smart auto-scroll when new messages or streamed tokens arrive
   useEffect(() => {
     if (isAtBottomRef.current) {
       scrollToBottom('auto');
     }
-  }, [messages, status, scrollToBottom]);
+  }, [messages, showThinkingIndicator, scrollToBottom]);
 
-  // Re-focus input when streaming stops or completes
-  useEffect(() => {
-    if (!isBusy) {
+  const handleSend = useCallback(
+    async (textToSend?: string) => {
+      const content = (textToSend ?? input).trim();
+      if (!content || isBusy) return;
+      if (!textToSend) {
+        setInput('');
+      }
+      isAtBottomRef.current = true;
+      await sendMessage({ text: content });
       inputRef.current?.focus();
-    }
-  }, [isBusy]);
+    },
+    [input, isBusy, sendMessage]
+  );
 
-  const handleJumpToLatest = () => {
-    isAtBottomRef.current = true;
-    setShowJumpToLatest(false);
-    scrollToBottom('smooth');
-  };
-
-  const submitPrompt = async () => {
-    const trimmed = input.trim();
-    if (!trimmed || isBusy) return;
-
-    setInput('');
-    isAtBottomRef.current = true;
-    setShowJumpToLatest(false);
-    await sendMessage({ text: trimmed });
-  };
-
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    await submitPrompt();
+    void handleSend();
   };
 
-  const handleKeyDown = async (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      await submitPrompt();
+      void handleSend();
     }
-  };
-
-  const handleStop = () => {
-    stop();
   };
 
   return (
-    <section
-      aria-label="Streaming AI Chat"
-      className="relative flex h-[calc(100dvh-10rem)] min-h-[480px] max-h-[820px] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm"
-    >
+    <div className="flex h-full min-h-[540px] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-slate-100 shadow-xl">
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+      <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-5 py-3.5">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 sm:text-lg">
-            AI Career Copilot
+          <h2 className="text-sm font-semibold text-slate-100">
+            ATS Resume Score Analyzer &amp; Career Copilot
           </h2>
-          <p className="text-xs text-slate-500">
-            Powered by Gemini 2.5 Flash • Real-time streaming
+          <p className="text-xs text-slate-400">
+            Real-time streaming chat with structured ATS tool results
           </p>
         </div>
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-            isBusy
-              ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
-              : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-          }`}
-        >
+        <div className="flex items-center gap-2">
           <span
-            className={`h-2 w-2 rounded-full ${
-              isBusy ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+              isBusy
+                ? 'bg-indigo-500/15 text-indigo-300'
+                : 'bg-emerald-500/15 text-emerald-300'
             }`}
-          />
-          {status === 'submitted'
-            ? 'Thinking'
-            : status === 'streaming'
-            ? 'Streaming'
-            : 'Ready'}
-        </span>
-      </header>
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isBusy ? 'animate-pulse bg-indigo-400' : 'bg-emerald-400'
+              }`}
+            />
+            {isBusy ? 'Streaming' : 'Ready'}
+          </span>
+        </div>
+      </div>
 
-      {/* Scrollable Message List */}
-      <div
-        ref={scrollContainerRef}
-        onScroll={handleScroll}
-        className="flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-6"
-      >
-        {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center text-center px-4">
-            <div className="max-w-md space-y-2">
-              <p className="text-sm font-medium text-slate-700 sm:text-base">
-                Ask anything about resumes, interview prep, or software engineering
+      {/* Messages area */}
+      <div className="relative flex-1 overflow-hidden">
+        <div
+          ref={scrollContainerRef}
+          onScroll={handleScroll}
+          className="h-full space-y-4 overflow-y-auto px-4 py-5 sm:px-6"
+        >
+          {messages.length === 0 && (
+            <div className="mx-auto max-w-xl rounded-2xl border border-slate-800 bg-slate-900/60 p-6 text-center">
+              <h3 className="text-base font-semibold text-slate-100">
+                Paste your resume or job link to start
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                The Career Copilot will run structured ATS keyword matching,
+                score your impact bullets, and surface prioritized fixes.
               </p>
-              <p className="text-xs text-slate-500 sm:text-sm">
-                Responses stream token-by-token. You can stop generation anytime
-                and continue the conversation.
-              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {STARTER_PROMPTS.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => void handleSend(item.prompt)}
+                    className="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-indigo-500/50 hover:bg-slate-800"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        ) : (
-          messages.map((message) => {
+          )}
+
+          {messages.map((message) => {
             const isUser = message.role === 'user';
-            const hasText = message.parts.some(
-              (part) => part.type === 'text' && part.text.length > 0
+            const hasVisibleContent = message.parts.some(
+              (part) =>
+                (part.type === 'text' && part.text.length > 0) ||
+                part.type.startsWith('tool-')
             );
 
             // Hide empty assistant placeholder while thinking indicator is shown
-            if (!isUser && !hasText && showThinkingIndicator) {
+            if (!isUser && !hasVisibleContent && showThinkingIndicator) {
               return null;
             }
 
             return (
               <div
                 key={message.id}
-                className={`flex flex-col ${
-                  isUser ? 'items-end' : 'items-start'
-                }`}
+                className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
               >
-                <span className="mb-1 px-1 text-[11px] font-medium text-slate-500">
-                  {isUser ? 'You' : 'AI Copilot'}
-                </span>
                 <div
-                  className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed sm:max-w-[78%] ${
+                  className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm sm:max-w-[80%] ${
                     isUser
-                      ? 'rounded-br-sm bg-slate-900 text-white shadow-sm'
-                      : 'rounded-bl-sm border border-slate-200 bg-white text-slate-900 shadow-sm'
+                      ? 'bg-indigo-600 text-white'
+                      : 'border border-slate-800 bg-slate-900/85 text-slate-100'
                   }`}
                 >
-                  {message.parts.map((part, index) => {
-                    switch (part.type) {
-                      case 'text':
+                  <div className="space-y-2">
+                    {message.parts.map((part, index) => {
+                      if (part.type === 'text') {
+                        if (!part.text) return null;
                         return (
-                          <span
-                            key={`${message.id}-part-${index}`}
-                            className="whitespace-pre-wrap break-words"
+                          <div
+                            key={`${message.id}-text-${index}`}
+                            className="whitespace-pre-wrap leading-relaxed"
                           >
                             {part.text}
-                          </span>
+                          </div>
                         );
-                      default:
-                        return null;
-                    }
-                  })}
+                      }
+
+                      if (part.type.startsWith('tool-')) {
+                        const toolPart = part as unknown as RawToolPart;
+                        const toolName = toolPart.type.replace(/^tool-/, '');
+                        return (
+                          <ToolResultCard
+                            key={
+                              toolPart.toolCallId ||
+                              `${message.id}-tool-${index}`
+                            }
+                            toolName={toolName}
+                            toolCallId={toolPart.toolCallId}
+                            state={toolPart.state}
+                            input={toolPart.input}
+                            output={toolPart.output}
+                            errorText={toolPart.errorText}
+                          />
+                        );
+                      }
+
+                      return null;
+                    })}
+                  </div>
                 </div>
               </div>
             );
-          })
-        )}
+          })}
 
-        {/* Thinking indicator before first token */}
-        {showThinkingIndicator && (
-          <div className="flex flex-col items-start" aria-live="polite">
-            <span className="mb-1 px-1 text-[11px] font-medium text-slate-500">
-              AI Copilot
-            </span>
-            <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 shadow-sm">
-              <span className="flex items-center gap-1" aria-hidden="true">
-                <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.3s]" />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.15s]" />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400" />
-              </span>
-              <span>Thinking...</span>
+          {showThinkingIndicator && (
+            <div className="flex justify-start">
+              <div className="flex items-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-2.5 text-xs text-slate-300">
+                <span className="h-2 w-2 animate-ping rounded-full bg-indigo-400" />
+                <span>Analyzing request...</span>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Error banner */}
-        {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          {error && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-xs text-rose-200"
+            >
+              {error.message || 'An error occurred while streaming the response.'}
+            </div>
+          )}
+        </div>
+
+        {showJumpToLatest && (
+          <button
+            type="button"
+            onClick={() => scrollToBottom('smooth')}
+            className="absolute bottom-4 right-5 rounded-full border border-slate-700 bg-slate-900/95 px-3 py-1.5 text-xs font-medium text-slate-200 shadow-lg transition-colors hover:bg-slate-800"
           >
-            Something went wrong while streaming the response. Please try again.
-          </div>
+            Jump to latest ↓
+          </button>
         )}
       </div>
 
-      {/* Jump to latest button when user scrolls up */}
-      {showJumpToLatest && (
-        <div className="pointer-events-none absolute bottom-24 left-0 right-0 flex justify-center px-4 sm:bottom-20">
-          <button
-            type="button"
-            onClick={handleJumpToLatest}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-md backdrop-blur transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400"
-          >
-            <span>Jump to latest</span>
-            <span aria-hidden="true">↓</span>
-          </button>
-        </div>
-      )}
-
-      {/* Mobile-friendly Responsive Input Bar */}
+      {/* Input bar */}
       <form
         onSubmit={handleSubmit}
-        className="border-t border-slate-200 bg-white p-3 sm:p-4"
+        className="border-t border-slate-800 bg-slate-900/70 p-3 sm:p-4"
       >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <label htmlFor="chat-input" className="sr-only">
-            Message AI Copilot
-          </label>
+        <div className="flex items-end gap-2">
           <textarea
-            id="chat-input"
             ref={inputRef}
             rows={2}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={isBusy}
-            placeholder={
-              isBusy
-                ? 'Generating response... Click Stop to interrupt.'
-                : 'Type your message... (Enter to send, Shift+Enter for new line)'
-            }
-            className="min-h-[44px] w-full resize-none rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-200 disabled:cursor-not-allowed disabled:opacity-60"
+            placeholder="Paste your resume snippet, target role, or job URL..."
+            className="flex-1 resize-none rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
           />
-
-          <div className="flex shrink-0 items-center justify-end gap-2">
-            {isBusy ? (
-              <button
-                type="button"
-                onClick={handleStop}
-                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-400 sm:w-auto"
-              >
-                Stop
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
-              >
-                Send
-              </button>
-            )}
-          </div>
+          {isBusy ? (
+            <button
+              type="button"
+              onClick={() => stop()}
+              className="rounded-xl border border-rose-500/40 bg-rose-500/20 px-4 py-2.5 text-sm font-medium text-rose-200 transition-colors hover:bg-rose-500/30"
+            >
+              Stop
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Send
+            </button>
+          )}
         </div>
       </form>
-    </section>
+    </div>
   );
 }
