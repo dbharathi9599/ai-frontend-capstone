@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useChat } from '@ai-sdk/react';
-import { ToolResultCard, type ToolPartState } from '@/components/ToolResultCard';
+import { ToolResultCard } from '@/components/ToolResultCard';
 
 const STARTER_PROMPTS = [
   {
@@ -300,12 +300,13 @@ export function StreamingChat() {
                             );
                           }
                           if (part.type.startsWith('tool-')) {
-                            const toolPart = part as unknown as ToolPartState;
+                            const toolPart = part as unknown as Parameters<
+                              typeof ToolResultCard
+                            >[0]['part'];
+                            const toolKey =
+                              (part as { toolCallId?: string }).toolCallId || idx;
                             return (
-                              <ToolResultCard
-                                key={toolPart.toolCallId || idx}
-                                part={toolPart}
-                              />
+                              <ToolResultCard key={toolKey} part={toolPart} />
                             );
                           }
                           return null;
