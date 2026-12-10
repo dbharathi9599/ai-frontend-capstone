@@ -76,6 +76,14 @@ describe('StreamingChat', () => {
                 matchedKeywords: ['React', 'TypeScript'],
                 missingKeywords: ['GraphQL'],
                 summary: 'Great match for frontend architecture.',
+                findings: [
+                  {
+                    category: 'Architecture',
+                    detail: 'Strong component design background.',
+                    status: 'pass',
+                    recommendation: 'Highlight GraphQL experience.',
+                  },
+                ],
               },
             },
             {
