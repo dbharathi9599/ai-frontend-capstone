@@ -17,27 +17,39 @@ describe('ToolResultCard', () => {
     expect(screen.getByText(/analyzing resume & job description/i)).toBeInTheDocument();
   });
 
-  it('renders resume match analysis output with score, skills, and recommendations', () => {
+  it('renders resume match analysis output with score, keywords, and findings', () => {
     render(
       <ToolResultCard
         toolName="analyzeResumeMatch"
         toolCallId="call-match"
         state="output-available"
         output={{
-          matchScore: 88,
-          matchedSkills: ['React', 'TypeScript'],
-          missingSkills: ['GraphQL'],
-          recommendations: ['Highlight GraphQL schema design in your summary'],
+          targetRole: 'Frontend Engineer',
+          overallScore: 88,
+          keywordCoverage: 85,
+          impactScore: 80,
+          matchedKeywords: ['React', 'TypeScript'],
+          missingKeywords: ['GraphQL'],
+          findings: [
+            {
+              category: 'Keywords',
+              status: 'warning',
+              detail: 'Missing GraphQL keyword',
+              recommendation: 'Highlight GraphQL schema design in your summary',
+            },
+          ],
+          summary: 'Strong frontend alignment with one keyword gap.',
+          analyzedAt: '2026-04-01T00:00:00.000Z',
         }}
       />
     );
 
-    expect(screen.getByText(/88%/)).toBeInTheDocument();
+    expect(screen.getByText(/88/)).toBeInTheDocument();
     expect(screen.getByText('React')).toBeInTheDocument();
     expect(screen.getByText('TypeScript')).toBeInTheDocument();
     expect(screen.getByText('GraphQL')).toBeInTheDocument();
     expect(
-      screen.getByText(/highlight graphql schema design in your summary/i)
+      screen.getByText(/strong frontend alignment with one keyword gap/i)
     ).toBeInTheDocument();
   });
 
@@ -48,18 +60,19 @@ describe('ToolResultCard', () => {
         toolCallId="call-audit"
         state="output-available"
         output={{
-          url: 'https://example.com/jobs/ai-frontend',
-          status: 200,
-          title: 'AI Frontend Engineer',
-          notes: 'Metadata is complete and indexable.',
+          url: 'https://boards.greenhouse.io/acme/jobs/123',
+          hostname: 'boards.greenhouse.io',
+          atsPlatform: 'Greenhouse',
+          parsingTips: ['Keep section headings standard for Greenhouse parser'],
+          recommendedFormat: 'Single-column PDF',
         }}
       />
     );
 
-    expect(screen.getByText('AI Frontend Engineer')).toBeInTheDocument();
-    expect(screen.getByText(/200/)).toBeInTheDocument();
+    expect(screen.getByText(/greenhouse/i)).toBeInTheDocument();
+    expect(screen.getByText(/single-column pdf/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/metadata is complete and indexable/i)
+      screen.getByText(/keep section headings standard for greenhouse parser/i)
     ).toBeInTheDocument();
   });
 
