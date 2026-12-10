@@ -25,7 +25,7 @@ describe('ToolResultCard', () => {
         toolCallId="call-2"
         state="output-available"
         output={{
-          score: 84,
+          overallScore: 84,
           targetRole: 'Senior Frontend Engineer',
           matchedKeywords: ['React', 'TypeScript', 'Vitest'],
           missingKeywords: ['Playwright'],
