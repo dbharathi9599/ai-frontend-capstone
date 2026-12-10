@@ -4,50 +4,40 @@ import { describe, expect, it, vi } from 'vitest';
 import { ToolResultCard } from '../ToolResultCard';
 
 describe('ToolResultCard', () => {
-  it('renders pending state while tool input is streaming or available', () => {
+  it('renders loading state when tool input is available', () => {
     render(
       <ToolResultCard
         toolName="analyzeResumeMatch"
-        toolCallId="call-pending"
+        toolCallId="call-1"
         state="input-available"
         input={{ targetRole: 'Frontend Engineer' }}
       />
     );
 
-    expect(screen.getByText(/analyzing resume & job description/i)).toBeInTheDocument();
+    expect(screen.getByText(/ats resume match analyzer/i)).toBeInTheDocument();
+    expect(screen.getByText(/running analysis/i)).toBeInTheDocument();
   });
 
-  it('renders resume match analysis output with score, keywords, and findings', () => {
+  it('renders resume match analysis output with score, strengths, and gaps', () => {
     render(
       <ToolResultCard
         toolName="analyzeResumeMatch"
-        toolCallId="call-match"
+        toolCallId="call-2"
         state="output-available"
         output={{
-          targetRole: 'Frontend Engineer',
-          overallScore: 88,
-          keywordCoverage: 85,
-          impactScore: 80,
-          matchedKeywords: ['React', 'TypeScript'],
-          missingKeywords: ['GraphQL'],
-          findings: [
-            {
-              category: 'Keywords',
-              status: 'warning',
-              detail: 'Missing GraphQL keyword',
-              recommendation: 'Highlight GraphQL schema design in your summary',
-            },
-          ],
+          score: 84,
+          targetRole: 'Senior Frontend Engineer',
+          matchedKeywords: ['React', 'TypeScript', 'Vitest'],
+          missingKeywords: ['Playwright'],
           summary: 'Strong frontend alignment with one keyword gap.',
-          analyzedAt: '2026-04-01T00:00:00.000Z',
         }}
       />
     );
 
-    expect(screen.getByText(/88/)).toBeInTheDocument();
+    expect(screen.getByText(/84/)).toBeInTheDocument();
+    expect(screen.getByText(/senior frontend engineer/i)).toBeInTheDocument();
     expect(screen.getByText('React')).toBeInTheDocument();
-    expect(screen.getByText('TypeScript')).toBeInTheDocument();
-    expect(screen.getByText('GraphQL')).toBeInTheDocument();
+    expect(screen.getByText('Playwright')).toBeInTheDocument();
     expect(
       screen.getByText(/strong frontend alignment with one keyword gap/i)
     ).toBeInTheDocument();
@@ -69,7 +59,7 @@ describe('ToolResultCard', () => {
       />
     );
 
-    expect(screen.getByText('Greenhouse')).toBeInTheDocument();
+    expect(screen.getByText(/detected ats:\s*greenhouse/i)).toBeInTheDocument();
     expect(screen.getByText(/single-column pdf/i)).toBeInTheDocument();
     expect(
       screen.getByText(/keep section headings standard for greenhouse parser/i)
