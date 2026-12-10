@@ -69,7 +69,7 @@ describe('ToolResultCard', () => {
       />
     );
 
-    expect(screen.getByText(/greenhouse/i)).toBeInTheDocument();
+    expect(screen.getByText('Greenhouse')).toBeInTheDocument();
     expect(screen.getByText(/single-column pdf/i)).toBeInTheDocument();
     expect(
       screen.getByText(/keep section headings standard for greenhouse parser/i)
