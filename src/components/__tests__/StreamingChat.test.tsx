@@ -124,7 +124,7 @@ describe('StreamingChat', () => {
     expect(screen.getByText('Here are your analysis results:')).toBeInTheDocument();
     expect(screen.getByText(/91/)).toBeInTheDocument();
     expect(screen.getByText('Next.js')).toBeInTheDocument();
-    expect(screen.getByText(/greenhouse/i)).toBeInTheDocument();
+    expect(screen.getByText('Greenhouse')).toBeInTheDocument();
   });
 
   it('displays pending state when status is submitted', () => {
