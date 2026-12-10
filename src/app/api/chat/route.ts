@@ -1,5 +1,6 @@
-import { convertToModelMessages, streamText, type UIMessage } from 'ai';
+import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from 'ai';
 import { chatModel, SYSTEM_PROMPT } from '@/lib/ai-config';
+import { tools } from '@/lib/tools';
 
 // Allow streaming responses up to 30 seconds
 export const maxDuration = 30;
@@ -20,13 +21,15 @@ export async function POST(req: Request) {
       model: chatModel,
       system: SYSTEM_PROMPT,
       messages: await convertToModelMessages(messages),
+      tools,
+      stopWhen: stepCountIs(5),
     });
 
     return result.toUIMessageStreamResponse();
   } catch (error) {
-    console.error('Chat API error:', error);
+    console.error('[Chat API Error]', error);
     return Response.json(
-      { error: 'Failed to generate streaming response.' },
+      { error: 'Failed to process chat request.' },
       { status: 500 }
     );
   }
