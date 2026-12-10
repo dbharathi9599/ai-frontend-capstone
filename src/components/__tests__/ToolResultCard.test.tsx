@@ -30,6 +30,14 @@ describe('ToolResultCard', () => {
           matchedKeywords: ['React', 'TypeScript', 'Vitest'],
           missingKeywords: ['Playwright'],
           summary: 'Strong frontend alignment with one keyword gap.',
+          findings: [
+            {
+              category: 'Keyword Coverage',
+              detail: 'Core frontend stack is well represented.',
+              status: 'pass',
+              recommendation: 'Add Playwright E2E experience to skills.',
+            },
+          ],
         }}
       />
     );
