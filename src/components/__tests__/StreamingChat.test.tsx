@@ -74,10 +74,22 @@ describe('StreamingChat', () => {
               state: 'output-available',
               input: {},
               output: {
-                matchScore: 91,
-                matchedSkills: ['Next.js', 'Vitest'],
-                missingSkills: ['Docker'],
-                recommendations: ['Add Docker containerization notes'],
+                targetRole: 'Staff Frontend Engineer',
+                overallScore: 91,
+                keywordCoverage: 90,
+                impactScore: 88,
+                matchedKeywords: ['Next.js', 'Vitest'],
+                missingKeywords: ['Docker'],
+                findings: [
+                  {
+                    category: 'Infrastructure',
+                    status: 'warning',
+                    detail: 'Missing Docker keyword',
+                    recommendation: 'Add Docker containerization notes',
+                  },
+                ],
+                summary: 'Strong frontend match overall.',
+                analyzedAt: '2026-04-01T00:00:00.000Z',
               },
             },
             {
@@ -86,10 +98,11 @@ describe('StreamingChat', () => {
               state: 'output-available',
               input: {},
               output: {
-                url: 'https://example.com/jobs/staff-fe',
-                status: 200,
-                title: 'Staff Frontend Engineer',
-                notes: 'OpenGraph and title tags look healthy.',
+                url: 'https://boards.greenhouse.io/acme/jobs/staff-fe',
+                hostname: 'boards.greenhouse.io',
+                atsPlatform: 'Greenhouse',
+                parsingTips: ['Use standard section headings'],
+                recommendedFormat: 'Single-column PDF',
               },
             },
           ],
@@ -109,9 +122,9 @@ describe('StreamingChat', () => {
       screen.getByText('Analyze my resume and audit this job URL')
     ).toBeInTheDocument();
     expect(screen.getByText('Here are your analysis results:')).toBeInTheDocument();
-    expect(screen.getByText(/91%/)).toBeInTheDocument();
+    expect(screen.getByText(/91/)).toBeInTheDocument();
     expect(screen.getByText('Next.js')).toBeInTheDocument();
-    expect(screen.getByText('Staff Frontend Engineer')).toBeInTheDocument();
+    expect(screen.getByText(/greenhouse/i)).toBeInTheDocument();
   });
 
   it('displays pending state when status is submitted', () => {
