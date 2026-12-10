@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useChat } from '@ai-sdk/react';
-import { ToolResultCard } from '@/components/ToolResultCard';
+import { ToolResultCard, type ToolPartState } from '@/components/ToolResultCard';
 
 const STARTER_PROMPTS = [
   {
@@ -300,13 +300,28 @@ export function StreamingChat() {
                             );
                           }
                           if (part.type.startsWith('tool-')) {
-                            const toolPart = part as unknown as Parameters<
-                              typeof ToolResultCard
-                            >[0]['part'];
-                            const toolKey =
-                              (part as { toolCallId?: string }).toolCallId || idx;
+                            const toolPart = part as unknown as {
+                              type: string;
+                              toolCallId?: string;
+                              state?: ToolPartState;
+                              input?: Record<string, unknown>;
+                              output?: unknown;
+                              errorText?: string;
+                            };
+                            const toolName = part.type.replace(/^tool-/, '');
+                            const toolCallId =
+                              toolPart.toolCallId || `tool-${idx}`;
                             return (
-                              <ToolResultCard key={toolKey} part={toolPart} />
+                              <ToolResultCard
+                                key={toolCallId}
+                                toolName={toolName}
+                                toolCallId={toolCallId}
+                                state={toolPart.state ?? 'output-available'}
+                                input={toolPart.input}
+                                output={toolPart.output}
+                                errorText={toolPart.errorText}
+                                onRetry={() => void handleRetryLastMessage()}
+                              />
                             );
                           }
                           return null;
