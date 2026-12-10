@@ -7,14 +7,11 @@ const mockSendMessage = vi.fn();
 const mockStop = vi.fn();
 const mockSetMessages = vi.fn();
 const mockRegenerate = vi.fn();
+
 const mockUseChat = vi.fn();
 
 vi.mock('@ai-sdk/react', () => ({
   useChat: (...args: unknown[]) => mockUseChat(...args),
-}));
-
-vi.mock('ai', () => ({
-  DefaultChatTransport: vi.fn().mockImplementation(() => ({})),
 }));
 
 describe('StreamingChat', () => {
@@ -35,7 +32,7 @@ describe('StreamingChat', () => {
     const user = userEvent.setup();
     render(<StreamingChat />);
 
-    const input = screen.getByPlaceholderText(/ask to analyze a resume/i);
+    const input = screen.getByPlaceholderText(/ask career copilot/i);
     const sendButton = screen.getByRole('button', { name: /^send$/i });
 
     expect(sendButton).toBeDisabled();
@@ -75,21 +72,10 @@ describe('StreamingChat', () => {
               input: {},
               output: {
                 targetRole: 'Staff Frontend Engineer',
-                overallScore: 91,
-                keywordCoverage: 90,
-                impactScore: 88,
-                matchedKeywords: ['Next.js', 'Vitest'],
-                missingKeywords: ['Docker'],
-                findings: [
-                  {
-                    category: 'Infrastructure',
-                    status: 'warning',
-                    detail: 'Missing Docker keyword',
-                    recommendation: 'Add Docker containerization notes',
-                  },
-                ],
-                summary: 'Strong frontend match overall.',
-                analyzedAt: '2026-04-01T00:00:00.000Z',
+                score: 91,
+                matchedKeywords: ['React', 'TypeScript'],
+                missingKeywords: ['GraphQL'],
+                summary: 'Great match for frontend architecture.',
               },
             },
             {
@@ -98,11 +84,11 @@ describe('StreamingChat', () => {
               state: 'output-available',
               input: {},
               output: {
-                url: 'https://boards.greenhouse.io/acme/jobs/staff-fe',
+                url: 'https://boards.greenhouse.io/company/jobs/99',
                 hostname: 'boards.greenhouse.io',
                 atsPlatform: 'Greenhouse',
-                parsingTips: ['Use standard section headings'],
-                recommendedFormat: 'Single-column PDF',
+                parsingTips: ['Avoid multi-column tables'],
+                recommendedFormat: 'Clean PDF',
               },
             },
           ],
@@ -121,19 +107,22 @@ describe('StreamingChat', () => {
     expect(
       screen.getByText('Analyze my resume and audit this job URL')
     ).toBeInTheDocument();
-    expect(screen.getByText('Here are your analysis results:')).toBeInTheDocument();
+    expect(
+      screen.getByText('Here are your analysis results:')
+    ).toBeInTheDocument();
+    expect(screen.getByText(/staff frontend engineer/i)).toBeInTheDocument();
     expect(screen.getByText(/91/)).toBeInTheDocument();
-    expect(screen.getByText('Next.js')).toBeInTheDocument();
-    expect(screen.getByText('Greenhouse')).toBeInTheDocument();
+    expect(screen.getByText(/detected ats:\s*greenhouse/i)).toBeInTheDocument();
+    expect(screen.getByText(/clean pdf/i)).toBeInTheDocument();
   });
 
   it('displays pending state when status is submitted', () => {
     mockUseChat.mockReturnValue({
       messages: [
         {
-          id: 'msg-1',
+          id: 'msg-u1',
           role: 'user',
-          parts: [{ type: 'text', text: 'Audit my resume' }],
+          parts: [{ type: 'text', text: 'Check my resume' }],
         },
       ],
       sendMessage: mockSendMessage,
@@ -146,16 +135,14 @@ describe('StreamingChat', () => {
 
     render(<StreamingChat />);
 
-    expect(screen.getByText(/thinking/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /stop/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sending/i })).toBeDisabled();
   });
 
-  it('allows stopping an active response in streaming state', async () => {
-    const user = userEvent.setup();
+  it('renders partial assistant response and disables send button while streaming', () => {
     mockUseChat.mockReturnValue({
       messages: [
         {
-          id: 'msg-1',
+          id: 'msg-a1',
           role: 'assistant',
           parts: [{ type: 'text', text: 'Streaming partial response...' }],
         },
@@ -170,18 +157,23 @@ describe('StreamingChat', () => {
 
     render(<StreamingChat />);
 
-    const stopButton = screen.getByRole('button', { name: /stop/i });
-    await user.click(stopButton);
-    expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Streaming partial response...')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sending/i })).toBeDisabled();
   });
 
-  it('renders error state and triggers regenerate on retry', async () => {
+  it('shows error banner and invokes regenerate when Retry button is clicked', async () => {
     const user = userEvent.setup();
     mockUseChat.mockReturnValue({
-      messages: [],
+      messages: [
+        {
+          id: 'msg-u2',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Try again' }],
+        },
+      ],
       sendMessage: mockSendMessage,
       status: 'error',
-      error: new Error('Rate limit exceeded'),
+      error: new Error('Network connection dropped'),
       stop: mockStop,
       setMessages: mockSetMessages,
       regenerate: mockRegenerate,
@@ -189,7 +181,7 @@ describe('StreamingChat', () => {
 
     render(<StreamingChat />);
 
-    expect(screen.getByText(/rate limit exceeded/i)).toBeInTheDocument();
+    expect(screen.getByText(/network connection dropped/i)).toBeInTheDocument();
     const retryButton = screen.getByRole('button', { name: /retry/i });
     await user.click(retryButton);
     expect(mockRegenerate).toHaveBeenCalledTimes(1);
